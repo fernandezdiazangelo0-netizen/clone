@@ -15,7 +15,7 @@ public class AdminController : Controller
 {
     private readonly HttpClient _httpClient;
     private readonly Microsoft.AspNetCore.Hosting.IWebHostEnvironment _env;
-    private readonly string _apiBaseUrl = "https://localhost:7066/api";
+    private readonly string _apiBaseUrl = "http://localhost:5037/api";
 
     public AdminController(Microsoft.AspNetCore.Hosting.IWebHostEnvironment env)
     {

@@ -59,9 +59,14 @@ public class ProductoService : IProductoService
         // Filtramos por el campo 'seccion' (ej: "Hombre", "Mujer", "Accesorios")
         var query = _context.Productos
             .Include(p => p.Categoria)
-            .Include(p => p.Imagenes.Where(i => i.principal == true))
-            .Where(p => p.seccion != null && p.seccion.ToLower() == categoryName.ToLower())
+            .Include(p => p.Imagenes)
             .AsQueryable();
+
+        if (!string.IsNullOrEmpty(categoryName))
+        {
+            var categoryLower = categoryName.Trim().ToLower();
+            query = query.Where(p => p.seccion != null && p.seccion.Trim().ToLower() == categoryLower);
+        }
 
         if (!adminView)
             query = query.Where(p => p.activo == true);

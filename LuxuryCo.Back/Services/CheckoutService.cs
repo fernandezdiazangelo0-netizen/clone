@@ -73,14 +73,14 @@ public class CheckoutService : ICheckoutService
                     precio_unitario = producto.precio // Congelado al momento de compra
                 };
                 
-                subtotal += (producto.precio * item.cantidad) ?? 0;
+                subtotal += (producto.precio * item.cantidad);
                 orderDetails.Add(detalleOrden);
 
                 // DEDUCCIÓN A SEDE PRINCIPAL (BOGOTÁ - Asumiendo Sede ID = 1 para E-Commerce Local default)
-                var inventarioSede = await _context.InventarioSedes.FirstOrDefaultAsync(i => i.id_producto == producto.id_producto && i.id_sede == 1);
+                var inventarioSede = await _context.InventariosSede.FirstOrDefaultAsync(i => i.id_producto == producto.id_producto && i.id_sede == 1);
                 if (inventarioSede != null)
                 {
-                    inventarioSede.cantidad -= item.cantidad.Value;
+                    inventarioSede.cantidad_disponible -= item.cantidad;
                 }
             }
 
@@ -93,13 +93,9 @@ public class CheckoutService : ICheckoutService
             var dirObj = new DireccionUsuario
             {
                 id_usuario = idUsuario,
-                direccion_linea1 = request.DireccionLinea1,
-                direccion_linea2 = "", // Opcional
-                ciudad = request.Ciudad,
-                estado_provincia = "Bogotá, D.C.",
-                codigo_postal = request.CodigoPostal,
-                pais = "Colombia",
-                fecha_registro = DateTime.UtcNow
+                direccion = request.DireccionLinea1,
+                referencia = request.Referencias,
+                id_ciudad = 1 // Default city id
             };
             _context.DireccionesUsuario.Add(dirObj);
             await _context.SaveChangesAsync(); // Se guarda temporalmente para sacar el ID
@@ -108,7 +104,7 @@ public class CheckoutService : ICheckoutService
             var pedido = new Pedido
             {
                 id_usuario = idUsuario,
-                id_direccion = dirObj.id_direccion_usuario,
+                id_direccion = dirObj.id_direccion,
                 fecha_pedido = DateTime.UtcNow,
                 total = totalOrder,
                 id_estado_pedido = 1 // 1: PENDING
@@ -121,7 +117,7 @@ public class CheckoutService : ICheckoutService
             foreach (var detail in orderDetails)
             {
                 detail.id_pedido = pedido.id_pedido;
-                _context.DetallesPedidos.Add(detail);
+                _context.DetallesPedido.Add(detail);
             }
             await _context.SaveChangesAsync();
 

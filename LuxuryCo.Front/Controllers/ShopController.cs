@@ -7,15 +7,15 @@ namespace LuxuryCo.Front.Controllers
     public class ShopController : Controller
     {
         private readonly HttpClient _httpClient;
-        private readonly string _apiBaseUrl = "https://localhost:7066/api";
+        private readonly string _apiBaseUrl;
+        private readonly IConfiguration _configuration;
 
-        public ShopController()
+        public ShopController(IConfiguration configuration)
         {
-            var handler = new HttpClientHandler
-            {
-                ServerCertificateCustomValidationCallback = (sender, cert, chain, sslPolicyErrors) => true
-            };
-            _httpClient = new HttpClient(handler);
+            _configuration = configuration;
+            _httpClient = new HttpClient();
+            // Forzamos la URL correcta del backend (puerto 5037)
+            _apiBaseUrl = "http://localhost:5037/api";
         }
 
         // GET: /Shop/Category/Hombre
@@ -36,14 +36,10 @@ namespace LuxuryCo.Front.Controllers
                                    ?? new List<ProductoViewModel>();
                     return View(productos);
                 }
-                else
-                {
-                    ViewBag.ErrorMessage = "Error al cargar los productos de esta sección.";
-                }
             }
-            catch (Exception ex)
+            catch
             {
-                ViewBag.ErrorMessage = "No pudimos cargar los productos: " + ex.Message;
+                // Silently return empty list on error for production look
             }
 
             return View(new List<ProductoViewModel>());

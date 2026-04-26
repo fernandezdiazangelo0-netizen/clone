@@ -39,7 +39,7 @@ namespace LuxuryCo.Front.Controllers
                     JsonSerializer.Serialize(new { email = model.Email, password = model.Password }),
                     System.Text.Encoding.UTF8, "application/json");
 
-                var response = await client.PostAsync("https://localhost:7066/api/auth/login", requestBody);
+                var response = await client.PostAsync("http://localhost:5037/api/auth/login", requestBody);
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -105,7 +105,7 @@ namespace LuxuryCo.Front.Controllers
             }
             catch (Exception ex)
             {
-                ModelState.AddModelError(string.Empty, "Error de conexión con el Backend: Asegúrate de que tu proyecto 'LuxuryCo.Back' se esté ejecutando al mismo tiempo en el puerto 7066. Detalles:" + ex.Message);
+                ModelState.AddModelError(string.Empty, "Error de conexión con el Backend: Asegúrate de que tu proyecto 'LuxuryCo.Back' se esté ejecutando al mismo tiempo en el puerto 5037. Detalles:" + ex.Message);
             }
             return View(model);
         }
@@ -138,7 +138,7 @@ namespace LuxuryCo.Front.Controllers
                 };
                 var content = new StringContent(JsonSerializer.Serialize(requestObj), System.Text.Encoding.UTF8, "application/json");
 
-                var response = await client.PostAsync("https://localhost:7066/api/auth/register", content);
+                var response = await client.PostAsync("http://localhost:5037/api/auth/register", content);
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -287,7 +287,7 @@ namespace LuxuryCo.Front.Controllers
             using var client = new System.Net.Http.HttpClient();
             var content = new StringContent(JsonSerializer.Serialize(new { email = model.Email }), System.Text.Encoding.UTF8, "application/json");
 
-            var response = await client.PostAsync("https://localhost:7066/api/auth/forgot-password", content);
+            var response = await client.PostAsync("http://localhost:5037/api/auth/forgot-password", content);
 
             if (response.IsSuccessStatusCode)
             {
@@ -319,7 +319,7 @@ namespace LuxuryCo.Front.Controllers
                 newPassword = model.NewPassword
             }), System.Text.Encoding.UTF8, "application/json");
 
-            var response = await client.PostAsync("https://localhost:7066/api/auth/reset-password", content);
+            var response = await client.PostAsync("http://localhost:5037/api/auth/reset-password", content);
 
             if (response.IsSuccessStatusCode)
             {
