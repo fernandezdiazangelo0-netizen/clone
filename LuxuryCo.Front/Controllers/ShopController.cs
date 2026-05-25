@@ -98,6 +98,31 @@ namespace LuxuryCo.Front.Controllers
 
             return RedirectToAction("Index", "Home");
         }
+        // GET: /Shop/VirtualFitting
+        public async Task<IActionResult> VirtualFitting(string gender = "female")
+        {
+            ViewData["Gender"] = gender;
+            string categoryName = gender == "female" ? "Mujer" : "Hombre";
+            var productos = new List<ProductoViewModel>();
+
+            try
+            {
+                var response = await _httpClient.GetAsync($"{_apiBaseUrl}/producto/category/{categoryName}");
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var content = await response.Content.ReadAsStringAsync();
+                    var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                    productos = JsonSerializer.Deserialize<List<ProductoViewModel>>(content, options)
+                                   ?? new List<ProductoViewModel>();
+                }
+            }
+            catch
+            {
+                // Manejar error si la API no está disponible
+            }
+
+            return View(productos);
+        }
     }
 }
-

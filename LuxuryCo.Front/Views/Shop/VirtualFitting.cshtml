@@ -1,0 +1,107 @@
+@model List<LuxuryCo.Front.ViewModels.ProductoViewModel>
+@{
+    ViewData["Title"] = "Probador Virtual";
+    string gender = ViewData["Gender"]?.ToString() ?? "female";
+    string modelImage = gender == "male" ? "/images/male_model.png" : "/images/female_model.png";
+}
+
+<div class="container-fluid py-5" style="background-color: var(--color-black);">
+    <div class="row min-vh-100">
+        <!-- Controles y Opciones -->
+        <div class="col-md-4 p-5" style="background-color: #1a1a1a; border-right: 1px solid #333;">
+            <h2 class="text-white mb-4" style="font-family: 'Playfair Display', serif;">Probador Virtual (2D)</h2>
+            <p class="text-white-50 mb-5">Selecciona el modelo y combínalo con prendas de nuestra tienda. (Demostración de capas superpuestas)</p>
+
+            <div class="mb-5">
+                <h5 class="text-white mb-3">1. Seleccionar Modelo</h5>
+                <div class="btn-group w-100" role="group">
+                    <a asp-action="VirtualFitting" asp-route-gender="female" class="btn @(gender == "female" ? "btn-gold" : "btn-outline-light")">Mujer</a>
+                    <a asp-action="VirtualFitting" asp-route-gender="male" class="btn @(gender == "male" ? "btn-gold" : "btn-outline-light")">Hombre</a>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <h5 class="text-white mb-3">2. Seleccionar Textura de Ropa</h5>
+                <div class="row g-2" style="max-height: 400px; overflow-y: auto;">
+                    <div class="col-3">
+                        <button class="btn btn-outline-light w-100 h-100 p-2" onclick="wearTexture('transparent')">Quitar</button>
+                    </div>
+                    @if (Model != null && Model.Any())
+                    {
+                        foreach (var prod in Model)
+                        {
+                            <div class="col-3">
+                                <button class="btn btn-outline-light p-1 clothe-btn w-100" onclick="wearTexture('@prod.ImagenPrincipalUrl')" title="@prod.Nombre">
+                                    <img src="@prod.ImagenPrincipalUrl" class="img-fluid rounded" style="height: 60px; object-fit: cover;" />
+                                </button>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="col-12"><p class="text-white-50">No hay ropa en esta categoría.</p></div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Área del Maniquí -->
+        <div class="col-md-8 d-flex justify-content-center align-items-center position-relative">
+            
+            <div id="mannequin-container" class="position-relative shadow-lg" style="width: 500px; height: 800px; background-color: #2a2a2a; border-radius: 10px; overflow: hidden;">
+                <!-- Capa Base: Imagen del Modelo 3D generada -->
+                <img src="@modelImage" alt="Maniquí" class="position-absolute w-100 h-100" style="object-fit: cover; z-index: 1;" />
+                
+                <!-- Definición de Patrones SVG para Texturas -->
+                <svg width="0" height="0" class="position-absolute">
+                    <defs>
+                        <pattern id="clothing-pattern" patternUnits="userSpaceOnUse" width="100" height="100">
+                            <image id="clothing-image" href="" x="0" y="0" width="100" height="100" preserveAspectRatio="none" />
+                        </pattern>
+                    </defs>
+                </svg>
+
+                <!-- Capa 1: Ropa Superior (Simulada con un overlay SVG) -->
+                <svg id="top-layer" class="position-absolute" style="top: 18%; left: 25%; width: 50%; height: 35%; z-index: 2; pointer-events: none; mix-blend-mode: multiply;" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    <path d="M 20 10 L 80 10 L 95 30 L 80 35 L 75 90 L 25 90 L 20 35 L 5 30 Z" fill="transparent" id="top-fill" style="transition: fill 0.3s ease;"></path>
+                </svg>
+
+                <!-- Capa 2: Ropa Inferior (Simulada con un overlay SVG) -->
+                <svg id="bottom-layer" class="position-absolute" style="top: 50%; left: 30%; width: 40%; height: 45%; z-index: 3; pointer-events: none; mix-blend-mode: multiply;" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    <path d="M 20 0 L 80 0 L 90 90 L 55 90 L 50 40 L 45 90 L 10 90 Z" fill="transparent" id="bottom-fill" style="transition: fill 0.3s ease;"></path>
+                </svg>
+                
+                <div class="position-absolute bottom-0 end-0 p-3" style="z-index: 10;">
+                    <span class="badge bg-dark text-white p-2">MODO TEXTURA INTERACTIVO</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<style>
+    .clothe-btn {
+        border-radius: 5px;
+        overflow: hidden;
+    }
+    .clothe-btn:hover {
+        transform: scale(1.05);
+        transition: transform 0.2s;
+        border-color: var(--color-gold) !important;
+    }
+</style>
+
+<script>
+    function wearTexture(imageUrl) {
+        if (imageUrl === 'transparent') {
+            document.getElementById('top-fill').setAttribute('fill', 'transparent');
+            document.getElementById('bottom-fill').setAttribute('fill', 'transparent');
+        } else {
+            // Aplicar la imagen como textura al patrón
+            document.getElementById('clothing-image').setAttribute('href', imageUrl);
+            document.getElementById('top-fill').setAttribute('fill', 'url(#clothing-pattern)');
+            document.getElementById('bottom-fill').setAttribute('fill', 'url(#clothing-pattern)');
+        }
+    }
+</script>

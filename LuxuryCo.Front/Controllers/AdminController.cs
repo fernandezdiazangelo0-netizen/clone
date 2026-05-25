@@ -2,10 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
 using System.Net.Http.Headers;
-using System.Text.Json;
 using LuxuryCo.Front.ViewModels;
 using System.Text;
-using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace LuxuryCo.Front.Controllers;
@@ -15,11 +13,12 @@ public class AdminController : Controller
 {
     private readonly HttpClient _httpClient;
     private readonly Microsoft.AspNetCore.Hosting.IWebHostEnvironment _env;
-    private readonly string _apiBaseUrl = "http://localhost:5037/api";
+    private readonly string _apiBaseUrl;
 
-    public AdminController(Microsoft.AspNetCore.Hosting.IWebHostEnvironment env)
+    public AdminController(Microsoft.AspNetCore.Hosting.IWebHostEnvironment env, Microsoft.Extensions.Configuration.IConfiguration configuration)
     {
         _env = env;
+        _apiBaseUrl = configuration.GetValue<string>("ApiSettings:BaseUrl") ?? "http://localhost:5037/api";
         var handler = new HttpClientHandler
         {
             ServerCertificateCustomValidationCallback = (sender, cert, chain, sslPolicyErrors) => true
