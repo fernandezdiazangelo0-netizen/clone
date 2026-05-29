@@ -42,7 +42,11 @@ namespace LuxuryCo.Front.Controllers
                     JsonSerializer.Serialize(new { email = model.Email, password = model.Password }),
                     System.Text.Encoding.UTF8, "application/json");
 
+<<<<<<< HEAD
                 var response = await client.PostAsync($"{_apiBaseUrl}/auth/login", requestBody);
+=======
+                var response = await client.PostAsync("https://luxuryco.onrender.com/api/auth/login", requestBody);
+>>>>>>> upstream/master
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -70,7 +74,10 @@ namespace LuxuryCo.Front.Controllers
                         { 
                             HttpOnly = true, 
                             Expires = DateTimeOffset.UtcNow.AddDays(7),
-                            Secure = true
+                            // SameSite=Lax permite que la cookie viaje en peticiones del mismo sitio
+                            // Secure=false en desarrollo para evitar que el navegador rechace la cookie en localhost
+                            Secure = Request.IsHttps,
+                            SameSite = SameSiteMode.Lax
                         });
                     }
 
@@ -124,7 +131,12 @@ namespace LuxuryCo.Front.Controllers
         {
             if (!ModelState.IsValid)
             {
-                TempData["ErrorMessage"] = "Por favor, completa todos los campos requeridos para el registro.";
+                var errors = string.Join(" ", ModelState.Values
+                                    .SelectMany(v => v.Errors)
+                                    .Select(e => e.ErrorMessage));
+                TempData["ErrorMessage"] = string.IsNullOrEmpty(errors) 
+                    ? "Por favor, verifica que los datos cumplan con el formato correcto." 
+                    : errors;
                 return View(model);
             }
 
@@ -141,7 +153,11 @@ namespace LuxuryCo.Front.Controllers
                 };
                 var content = new StringContent(JsonSerializer.Serialize(requestObj), System.Text.Encoding.UTF8, "application/json");
 
+<<<<<<< HEAD
                 var response = await client.PostAsync($"{_apiBaseUrl}/auth/register", content);
+=======
+                var response = await client.PostAsync("https://luxuryco.onrender.com/api/auth/register", content);
+>>>>>>> upstream/master
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -290,7 +306,11 @@ namespace LuxuryCo.Front.Controllers
             using var client = new System.Net.Http.HttpClient();
             var content = new StringContent(JsonSerializer.Serialize(new { email = model.Email }), System.Text.Encoding.UTF8, "application/json");
 
+<<<<<<< HEAD
             var response = await client.PostAsync($"{_apiBaseUrl}/auth/forgot-password", content);
+=======
+            var response = await client.PostAsync("https://luxuryco.onrender.com/api/auth/forgot-password", content);
+>>>>>>> upstream/master
 
             if (response.IsSuccessStatusCode)
             {
@@ -322,7 +342,11 @@ namespace LuxuryCo.Front.Controllers
                 newPassword = model.NewPassword
             }), System.Text.Encoding.UTF8, "application/json");
 
+<<<<<<< HEAD
             var response = await client.PostAsync($"{_apiBaseUrl}/auth/reset-password", content);
+=======
+            var response = await client.PostAsync("https://luxuryco.onrender.com/api/auth/reset-password", content);
+>>>>>>> upstream/master
 
             if (response.IsSuccessStatusCode)
             {
@@ -334,5 +358,84 @@ namespace LuxuryCo.Front.Controllers
             ModelState.AddModelError(string.Empty, "Error al restablecer la contraseña. " + errContent);
             return View(model);
         }
+        [HttpPost]
+        public async Task<IActionResult> CompleteSecureRegistration([FromBody] CompleteSecureRegRequest model)
+        {
+            if (model == null || string.IsNullOrEmpty(model.Token) || string.IsNullOrEmpty(model.Password))
+                return BadRequest(new { message = "Datos inválidos." });
+
+            try
+            {
+                using var client = new System.Net.Http.HttpClient();
+                var content = new StringContent(JsonSerializer.Serialize(model), System.Text.Encoding.UTF8, "application/json");
+
+                // Enviar la petición al backend (puerto configurado de Render o localhost en desarrollo)
+                var response = await client.PostAsync("https://localhost:7066/api/auth/complete-secure-registration", content);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    // Obtener token y rol del backend y loguear automáticamente
+                    var responseJson = await response.Content.ReadAsStringAsync();
+                    string userRole = "CLIENTE";
+                    string token = "";
+                    string email = "";
+                    try
+                    {
+                        using var doc = JsonDocument.Parse(responseJson);
+                        if (doc.RootElement.TryGetProperty("usuario", out var usuarioEl))
+                        {
+                            userRole = usuarioEl.GetProperty("rol").GetString() ?? "CLIENTE";
+                            email = usuarioEl.GetProperty("email").GetString() ?? "";
+                        }
+                        if (doc.RootElement.TryGetProperty("token", out var tokenEl))
+                        {
+                            token = tokenEl.GetString() ?? "";
+                        }
+                    }
+                    catch { /* ignorar */ }
+
+                    if (!string.IsNullOrEmpty(token))
+                    {
+                        Response.Cookies.Append("jwt_token", token, new CookieOptions 
+                        { 
+                            HttpOnly = true, 
+                            Expires = DateTimeOffset.UtcNow.AddDays(7),
+                            Secure = Request.IsHttps,
+                            SameSite = SameSiteMode.Lax
+                        });
+
+                        var claims = new List<System.Security.Claims.Claim>
+                        {
+                            new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Email, email),
+                            new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, email),
+                            new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, userRole)
+                        };
+
+                        var claimsIdentity = new System.Security.Claims.ClaimsIdentity(
+                            claims, Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme);
+
+                        await HttpContext.SignInAsync(
+                            Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme,
+                            new System.Security.Claims.ClaimsPrincipal(claimsIdentity),
+                            new AuthenticationProperties { IsPersistent = true });
+                    }
+
+                    return Ok(new { success = true });
+                }
+
+                var errContent = await response.Content.ReadAsStringAsync();
+                return BadRequest(new { message = errContent });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "Error interno: " + ex.Message });
+            }
+        }
+    }
+
+    public class CompleteSecureRegRequest
+    {
+        public string Token { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
     }
 }

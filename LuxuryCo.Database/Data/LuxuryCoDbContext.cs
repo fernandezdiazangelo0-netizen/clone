@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using LuxuryCo.Database.Models;
 
 namespace LuxuryCo.Database.Data
 {
-    public class LuxuryCoDbContext : DbContext
+    public class LuxuryCoDbContext : DbContext, IDataProtectionKeyContext
     {
         public LuxuryCoDbContext(DbContextOptions<LuxuryCoDbContext> options) : base(options)
         {
@@ -29,6 +30,9 @@ namespace LuxuryCo.Database.Data
         public DbSet<Factura> Facturas { get; set; }
         public DbSet<Resena> Resenas { get; set; }
 
+        // DataProtection keys (persisted in DB so they survive container restarts on Render)
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
+
         // Nuevos modelos ERP
         public DbSet<Sede> Sedes { get; set; }
         public DbSet<Proveedor> Proveedores { get; set; }
@@ -36,10 +40,16 @@ namespace LuxuryCo.Database.Data
         public DbSet<InventarioSede> InventariosSede { get; set; }
         public DbSet<HistorialAbastecimiento> HistorialesAbastecimiento { get; set; }
         public DbSet<TransferenciaStock> TransferenciasStock { get; set; }
+        public DbSet<HistorialChatAi> HistorialesChatAi { get; set; }
+        public DbSet<AiActionLog> AiActionLogs { get; set; }
+        public DbSet<AiImageGeneration> AiImageGenerations { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<AiActionLog>().ToTable("ai_action_log");
+            modelBuilder.Entity<AiImageGeneration>().ToTable("ai_image_generation");
 
             // Configuramos los nombres exactos de las tablas en Supabase
             modelBuilder.Entity<Rol>().ToTable("rol");

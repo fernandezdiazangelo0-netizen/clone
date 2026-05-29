@@ -22,16 +22,61 @@ builder.Services.AddScoped<LuxuryCo.Back.Services.IProveedorService, LuxuryCo.Ba
 builder.Services.AddScoped<LuxuryCo.Back.Services.IInventarioService, LuxuryCo.Back.Services.InventarioService>();
 builder.Services.AddScoped<LuxuryCo.Back.Services.IPaymentGatewayService, LuxuryCo.Back.Services.PaymentGatewayService>();
 builder.Services.AddScoped<LuxuryCo.Back.Services.ICheckoutService, LuxuryCo.Back.Services.CheckoutService>();
+builder.Services.AddSingleton<LuxuryCo.Back.Services.PromptSecurityService>();
+builder.Services.AddSingleton<LuxuryCo.Back.Services.ColombianDialectParserService>();
+builder.Services.AddSingleton<LuxuryCo.Back.Services.ConfirmationService>();
+builder.Services.AddScoped<LuxuryCo.Back.Services.PermissionEngine>();
+builder.Services.AddScoped<LuxuryCo.Back.Services.BusinessRulesService>();
+builder.Services.AddScoped<LuxuryCo.Back.Services.ToolExecutorService>();
+
+// Register AI Providers
+builder.Services.AddHttpClient<LuxuryCo.Back.Services.GroqProvider>();
+builder.Services.AddHttpClient<LuxuryCo.Back.Services.GeminiProvider>();
+builder.Services.AddHttpClient<LuxuryCo.Back.Services.GeminiImageProvider>();
+builder.Services.AddHttpClient<LuxuryCo.Back.Services.WhisperProvider>();
+builder.Services.AddHttpClient<LuxuryCo.Back.Services.OpenRouterProvider>();
+builder.Services.AddSingleton<LuxuryCo.Back.Services.PollinationsProvider>(); // URL-based, no HttpClient needed
+builder.Services.AddHttpClient<LuxuryCo.Back.Services.StabilityProvider>();
+builder.Services.AddScoped<LuxuryCo.Back.Services.IntentParserService>();
+
+// Register Image Generation Services
+builder.Services.AddSingleton<LuxuryCo.Back.Services.ImageCacheService>();
+builder.Services.AddSingleton<LuxuryCo.Back.Services.ImageModerationService>();
+builder.Services.AddScoped<LuxuryCo.Back.Services.ImagePromptOptimizerService>();
+builder.Services.AddScoped<LuxuryCo.Back.Services.ImageStorageService>();
+builder.Services.AddScoped<LuxuryCo.Back.Services.ImageProviderRouter>();
+builder.Services.AddScoped<LuxuryCo.Back.Services.ImageMetadataService>();
+builder.Services.AddScoped<LuxuryCo.Back.Services.ImageGenerationService>();
+builder.Services.AddHttpClient<LuxuryCo.Back.Services.VirtualTryOnService>();
+
+// Register Document and Storage Services
+builder.Services.AddSingleton<LuxuryCo.Back.Services.SecureFileStorageService>();
+builder.Services.AddScoped<LuxuryCo.Back.Services.DocumentGenerationService>();
+
+// Core Orchestrator
+builder.Services.AddScoped<LuxuryCo.Back.Services.IAiService, LuxuryCo.Back.Services.MultiModelAiService>();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddMemoryCache();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll",
+        policy =>
+        {
+            policy.AllowAnyOrigin()
+                  .AllowAnyMethod()
+                  .AllowAnyHeader();
+        });
+});
 
 // DbContext configuration
 builder.Services.AddDbContext<LuxuryCoDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("LuxuryCoDbConnection")));
 
-// Supabase configuration
-var supabaseUrl = builder.Configuration["Supabase:Url"] ?? string.Empty;
-var supabaseKey = builder.Configuration["Supabase:Key"] ?? string.Empty;
+// Supabase configuration (supports both : and __ separators for env vars)
+var supabaseUrl = builder.Configuration["Supabase:Url"] ?? builder.Configuration["Supabase__Url"] ?? string.Empty;
+var supabaseKey = builder.Configuration["Supabase:Key"] ?? builder.Configuration["Supabase__Key"] ?? string.Empty;
 var options = new Supabase.SupabaseOptions
 {
     AutoRefreshToken = true,
@@ -90,76 +135,134 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseStaticFiles(); // For serving images in wwwroot/uploads
-app.UseHttpsRedirection();
+app.UseCors("AllowAll");
+// Render maneja HTTPS en su proxy, solo redirigir en desarrollo local
+if (app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
-// Seed Data para Administrador y Patches de DB
-using (var scope = app.Services.CreateScope())
+// Seed Data para Administrador y Patches de DB procesado en Background para evitar bloquear Kestrel y el Puerto 7066
+_ = Task.Run(async () =>
 {
-    var context = scope.ServiceProvider.GetRequiredService<LuxuryCo.Database.Data.LuxuryCoDbContext>();
-    var supabase = scope.ServiceProvider.GetRequiredService<Supabase.Client>();
-    
-    try 
+    // Esperamos 5 segundos para que la App inicie en paz antes de sembrar.
+    await Task.Delay(5000);
+    using (var scope = app.Services.CreateScope())
     {
-        // 0. Auto-patch robusto para añadir columna logo_url si no existe en Supabase
-        await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(context.Database, "ALTER TABLE marca ADD COLUMN IF NOT EXISTS logo_url character varying(500) NULL;");
-
-        // Asegurar que existe el rol ADMIN
-        var adminRole = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(context.Roles, r => r.nombre_rol == "ADMIN");
-        if (adminRole == null)
+        var context = scope.ServiceProvider.GetRequiredService<LuxuryCo.Database.Data.LuxuryCoDbContext>();
+        var supabase = scope.ServiceProvider.GetRequiredService<Supabase.Client>();
+        
+        try 
         {
-            adminRole = new LuxuryCo.Database.Models.Rol { nombre_rol = "ADMIN", descripcion = "Administrador del sistema" };
-            context.Roles.Add(adminRole);
-            await context.SaveChangesAsync();
-        }
-
-        // Asegurar roles adicionales para el ERP
-        var rolesAdicionales = new[] { "VENDEDOR", "SUPERVISOR", "CLIENTE" };
-        foreach (var rolStr in rolesAdicionales)
-        {
-            var existeRol = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(context.Roles, r => r.nombre_rol == rolStr);
-            if (!existeRol)
+            // 0. Auto-patch robusto para añadir columnas faltantes en Supabase
+            try
             {
-                context.Roles.Add(new LuxuryCo.Database.Models.Rol { nombre_rol = rolStr, descripcion = $"Permisos de {rolStr}" });
+                await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(context.Database, @"
+                    CREATE TABLE IF NOT EXISTS ai_action_log (
+                        ""Id"" SERIAL PRIMARY KEY,
+                        ""UserId"" INTEGER NULL,
+                        ""SessionId"" VARCHAR(255) NOT NULL DEFAULT '',
+                        ""PromptOriginal"" TEXT NOT NULL,
+                        ""SanitizedPrompt"" TEXT NOT NULL,
+                        ""IntentDetected"" VARCHAR(100) NOT NULL DEFAULT '',
+                        ""ModelUsed"" VARCHAR(50) NOT NULL DEFAULT '',
+                        ""Confidence"" DOUBLE PRECISION NOT NULL,
+                        ""RiskLevel"" VARCHAR(50) NOT NULL DEFAULT 'LOW',
+                        ""ActionExecuted"" VARCHAR(255) NOT NULL DEFAULT '',
+                        ""BeforeState"" TEXT NOT NULL DEFAULT '',
+                        ""AfterState"" TEXT NOT NULL DEFAULT '',
+                        ""Timestamp"" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT timezone('utc', now()),
+                        ""IpAddress"" VARCHAR(45) NOT NULL DEFAULT '',
+                        ""Success"" BOOLEAN NOT NULL,
+                        ""ErrorMessage"" TEXT NOT NULL DEFAULT '',
+                        CONSTRAINT fk_ai_action_log_usuario FOREIGN KEY (""UserId"") REFERENCES usuario(id_usuario) ON DELETE SET NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS ai_image_generation (
+                        ""Id"" SERIAL PRIMARY KEY,
+                        ""UserId"" INTEGER NULL,
+                        ""PromptOriginal"" TEXT NOT NULL,
+                        ""OptimizedPrompt"" TEXT NOT NULL DEFAULT '',
+                        ""NegativePrompt"" TEXT NOT NULL DEFAULT '',
+                        ""Seed"" INTEGER NOT NULL DEFAULT 0,
+                        ""Provider"" VARCHAR(100) NOT NULL DEFAULT '',
+                        ""GenerationTimeMs"" DOUBLE PRECISION NOT NULL DEFAULT 0,
+                        ""ImageUrl"" VARCHAR(1000) NOT NULL DEFAULT '',
+                        ""CreatedAt"" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT timezone('utc', now()),
+                        CONSTRAINT fk_ai_image_generation_usuario FOREIGN KEY (""UserId"") REFERENCES usuario(id_usuario) ON DELETE SET NULL
+                    );
+                ");
+                await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(context.Database, "ALTER TABLE producto ADD COLUMN IF NOT EXISTS \"ConcurrencyToken\" uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000';");
+                await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(context.Database, "ALTER TABLE inventario_sede ADD COLUMN IF NOT EXISTS \"ConcurrencyToken\" uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000';");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Error al aplicar parches de IA/Concurrencia: " + ex.Message);
+            }
+
+            await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(context.Database, "ALTER TABLE marca ADD COLUMN IF NOT EXISTS logo_url character varying(500) NULL;");
+            try { await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(context.Database, "ALTER TABLE \"Resenas\" ADD COLUMN IF NOT EXISTS nombre_invitado character varying(100) NULL;"); } catch {}
+            try { await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(context.Database, "ALTER TABLE resena ADD COLUMN IF NOT EXISTS nombre_invitado character varying(100) NULL;"); } catch {}
+            try { await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(context.Database, "ALTER TABLE detalle_carrito ADD COLUMN IF NOT EXISTS talla character varying(10) NULL;"); } catch {}
+            try { await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(context.Database, "ALTER TABLE \"DetallesCarrito\" ADD COLUMN IF NOT EXISTS talla character varying(10) NULL;"); } catch {}
+
+            // Asegurar que existe el rol ADMIN
+            var adminRole = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.FirstOrDefaultAsync(context.Roles, r => r.nombre_rol == "ADMIN");
+            if (adminRole == null)
+            {
+                adminRole = new LuxuryCo.Database.Models.Rol { nombre_rol = "ADMIN", descripcion = "Administrador del sistema" };
+                context.Roles.Add(adminRole);
+                await context.SaveChangesAsync();
+            }
+
+            // Asegurar roles adicionales para el ERP
+            var rolesAdicionales = new[] { "VENDEDOR", "SUPERVISOR", "CLIENTE" };
+            foreach (var rolStr in rolesAdicionales)
+            {
+                var existeRol = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(context.Roles, r => r.nombre_rol == rolStr);
+                if (!existeRol)
+                {
+                    context.Roles.Add(new LuxuryCo.Database.Models.Rol { nombre_rol = rolStr, descripcion = $"Permisos de {rolStr}" });
+                }
+            }
+            await context.SaveChangesAsync();
+
+            // Asegurar que existe el usuario admin@luxuryco.com
+            var adminEmail = "admin@luxuryco.com";
+            var adminExists = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(context.Usuarios, u => u.email == adminEmail);
+            
+            if (!adminExists)
+            {
+                // 1. Registrar en Supabase
+                var session = await supabase.Auth.SignUp(adminEmail, "Admin123!");
+                
+                // 2. Insertar en nuestra base de datos local
+                var adminUser = new LuxuryCo.Database.Models.Usuario
+                {
+                    nombre = "Super",
+                    apellido = "Admin",
+                    email = adminEmail,
+                    password_hash = "SUPABASE_MANAGED",
+                    telefono = "0000000000",
+                    id_rol = adminRole.id_rol,
+                    activo = true,
+                    fecha_registro = DateTime.UtcNow,
+                    two_factor_enabled = false
+                };
+                context.Usuarios.Add(adminUser);
+                await context.SaveChangesAsync();
+                Console.WriteLine("Usuario Administrador ('admin@luxuryco.com' / 'Admin123!') creado con éxito.");
             }
         }
-        await context.SaveChangesAsync();
-
-        // Asegurar que existe el usuario admin@luxuryco.com
-        var adminEmail = "admin@luxuryco.com";
-        var adminExists = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(context.Usuarios, u => u.email == adminEmail);
-        
-        if (!adminExists)
+        catch (Exception ex)
         {
-            // 1. Registrar en Supabase
-            var session = await supabase.Auth.SignUp(adminEmail, "Admin123!");
-            
-            // 2. Insertar en nuestra base de datos local
-            var adminUser = new LuxuryCo.Database.Models.Usuario
-            {
-                nombre = "Super",
-                apellido = "Admin",
-                email = adminEmail,
-                password_hash = "SUPABASE_MANAGED",
-                telefono = "0000000000",
-                id_rol = adminRole.id_rol,
-                activo = true,
-                fecha_registro = DateTime.UtcNow,
-                two_factor_enabled = false
-            };
-            context.Usuarios.Add(adminUser);
-            await context.SaveChangesAsync();
-            Console.WriteLine("Usuario Administrador ('admin@luxuryco.com' / 'Admin123!') creado con éxito.");
+            Console.WriteLine("Error al sembrar usuario Admin o aplicar parches: " + ex.Message);
         }
     }
-    catch (Exception ex)
-    {
-        Console.WriteLine("Error al sembrar usuario Admin o aplicar parches: " + ex.Message);
-    }
-}
+});
 
 app.Run();

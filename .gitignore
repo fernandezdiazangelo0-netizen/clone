@@ -359,6 +359,7 @@ MigrationBackup/
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
 
+<<<<<<< HEAD
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 
@@ -369,3 +370,7 @@ appsettings.Production.json
 *.user
 bin/
 obj/
+=======
+FodyWeavers.xsd
+LuxuryCo.Back/appsettings.Development.json
+>>>>>>> upstream/master

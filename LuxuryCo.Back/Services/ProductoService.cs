@@ -57,9 +57,16 @@ public class ProductoService : IProductoService
     public async Task<IEnumerable<ProductoDto>> GetByCategoryAsync(string categoryName, bool adminView = false)
     {
         // Filtramos por el campo 'seccion' (ej: "Hombre", "Mujer", "Accesorios")
+        // O validamos mediante la relación de llave foránea (Categoria.nombre)
         var query = _context.Productos
             .Include(p => p.Categoria)
+<<<<<<< HEAD
             .Include(p => p.Imagenes)
+=======
+            .Include(p => p.Imagenes.Where(i => i.principal == true))
+            .Where(p => (p.seccion != null && p.seccion.ToLower() == categoryName.ToLower()) ||
+                        (p.Categoria != null && p.Categoria.nombre.ToLower() == categoryName.ToLower()))
+>>>>>>> upstream/master
             .AsQueryable();
 
         if (!string.IsNullOrEmpty(categoryName))
@@ -115,11 +122,13 @@ public class ProductoService : IProductoService
             .ToListAsync();
         var marcaMap = marcas.ToDictionary(m => m.id_marca, m => m.nombre);
 
-        // Filter by name, description OR brand name
+        // Filter by name, description, brand name, section OR category name
         var filteredProductos = productos.Where(p => 
             p.nombre.ToLower().Contains(q) || 
             (p.descripcion != null && p.descripcion.ToLower().Contains(q)) ||
-            (p.id_marca.HasValue && marcaMap.ContainsKey(p.id_marca.Value) && marcaMap[p.id_marca.Value].ToLower().Contains(q))
+            (p.id_marca.HasValue && marcaMap.ContainsKey(p.id_marca.Value) && marcaMap[p.id_marca.Value].ToLower().Contains(q)) ||
+            (p.seccion != null && p.seccion.ToLower().Contains(q)) ||
+            (p.Categoria != null && p.Categoria.nombre.ToLower().Contains(q))
         ).ToList();
 
         return filteredProductos.Select(p => new ProductoDto

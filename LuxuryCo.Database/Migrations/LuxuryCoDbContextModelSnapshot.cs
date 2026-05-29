@@ -17,7 +17,7 @@ namespace LuxuryCo.Database.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.14")
+                .HasAnnotation("ProductVersion", "9.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -142,6 +142,9 @@ namespace LuxuryCo.Database.Migrations
 
                     b.Property<int?>("id_producto")
                         .HasColumnType("integer");
+
+                    b.Property<string>("talla")
+                        .HasColumnType("text");
 
                     b.HasKey("id_detalle_carrito");
 
@@ -349,6 +352,86 @@ namespace LuxuryCo.Database.Migrations
                     b.ToTable("factura", (string)null);
                 });
 
+            modelBuilder.Entity("LuxuryCo.Database.Models.HistorialAbastecimiento", b =>
+                {
+                    b.Property<int>("id_abastecimiento")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("id_abastecimiento"));
+
+                    b.Property<int>("cantidad")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("costo_unitario")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("fecha_ingreso")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("id_producto")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("id_proveedor")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("id_sede")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("id_usuario_registra")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("notas")
+                        .HasColumnType("text");
+
+                    b.HasKey("id_abastecimiento");
+
+                    b.HasIndex("id_producto");
+
+                    b.HasIndex("id_proveedor");
+
+                    b.HasIndex("id_sede");
+
+                    b.HasIndex("id_usuario_registra");
+
+                    b.ToTable("historial_abastecimiento", (string)null);
+                });
+
+            modelBuilder.Entity("LuxuryCo.Database.Models.HistorialChatAi", b =>
+                {
+                    b.Property<int>("id_historial")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("id_historial"));
+
+                    b.Property<string>("content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("fecha_creacion")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int?>("id_usuario")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("session_id")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.HasKey("id_historial");
+
+                    b.HasIndex("id_usuario");
+
+                    b.ToTable("HistorialesChatAi");
+                });
+
             modelBuilder.Entity("LuxuryCo.Database.Models.ImagenProducto", b =>
                 {
                     b.Property<int>("id_imagen")
@@ -358,6 +441,9 @@ namespace LuxuryCo.Database.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("id_imagen"));
 
                     b.Property<int?>("id_producto")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("orden")
                         .HasColumnType("integer");
 
                     b.Property<bool>("principal")
@@ -371,6 +457,35 @@ namespace LuxuryCo.Database.Migrations
                     b.HasIndex("id_producto");
 
                     b.ToTable("imagen_producto", (string)null);
+                });
+
+            modelBuilder.Entity("LuxuryCo.Database.Models.InventarioSede", b =>
+                {
+                    b.Property<int>("id_inventario")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("id_inventario"));
+
+                    b.Property<int>("cantidad_disponible")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("id_producto")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("id_sede")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("umbral_minimo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("id_inventario");
+
+                    b.HasIndex("id_producto");
+
+                    b.HasIndex("id_sede");
+
+                    b.ToTable("inventario_sede", (string)null);
                 });
 
             modelBuilder.Entity("LuxuryCo.Database.Models.Marca", b =>
@@ -555,6 +670,68 @@ namespace LuxuryCo.Database.Migrations
                     b.ToTable("producto", (string)null);
                 });
 
+            modelBuilder.Entity("LuxuryCo.Database.Models.ProductoProveedor", b =>
+                {
+                    b.Property<int>("id_producto")
+                        .HasColumnType("integer")
+                        .HasColumnOrder(0);
+
+                    b.Property<int>("id_proveedor")
+                        .HasColumnType("integer")
+                        .HasColumnOrder(1);
+
+                    b.Property<decimal>("precio_costo")
+                        .HasColumnType("numeric");
+
+                    b.Property<int?>("tiempo_entrega_dias")
+                        .HasColumnType("integer");
+
+                    b.HasKey("id_producto", "id_proveedor");
+
+                    b.HasIndex("id_proveedor");
+
+                    b.ToTable("producto_proveedor", (string)null);
+                });
+
+            modelBuilder.Entity("LuxuryCo.Database.Models.Proveedor", b =>
+                {
+                    b.Property<int>("id_proveedor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id_proveedor");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("id_proveedor"));
+
+                    b.Property<bool>("activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("contacto")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("contacto");
+
+                    b.Property<string>("email")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("telefono")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("telefono");
+
+                    b.HasKey("id_proveedor");
+
+                    b.ToTable("proveedor", (string)null);
+                });
+
             modelBuilder.Entity("LuxuryCo.Database.Models.Resena", b =>
                 {
                     b.Property<int>("id_resena")
@@ -577,6 +754,9 @@ namespace LuxuryCo.Database.Migrations
 
                     b.Property<int?>("id_usuario")
                         .HasColumnType("integer");
+
+                    b.Property<string>("nombre_invitado")
+                        .HasColumnType("text");
 
                     b.HasKey("id_resena");
 
@@ -620,7 +800,103 @@ namespace LuxuryCo.Database.Migrations
                             id_rol = 2,
                             descripcion = "Cliente regular",
                             nombre_rol = "CLIENTE"
+                        },
+                        new
+                        {
+                            id_rol = 3,
+                            descripcion = "Atención en sede y ventas",
+                            nombre_rol = "VENDEDOR"
+                        },
+                        new
+                        {
+                            id_rol = 4,
+                            descripcion = "Administrador de inventario por sede",
+                            nombre_rol = "SUPERVISOR"
                         });
+                });
+
+            modelBuilder.Entity("LuxuryCo.Database.Models.Sede", b =>
+                {
+                    b.Property<int>("id_sede")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("id_sede"));
+
+                    b.Property<bool>("activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ciudad")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("direccion")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("fecha_creacion")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("telefono")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("id_sede");
+
+                    b.ToTable("sede", (string)null);
+                });
+
+            modelBuilder.Entity("LuxuryCo.Database.Models.TransferenciaStock", b =>
+                {
+                    b.Property<int>("id_transferencia")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("id_transferencia"));
+
+                    b.Property<int>("cantidad")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("fecha_completada")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime>("fecha_solicitud")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("id_producto")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("id_sede_destino")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("id_sede_origen")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("id_usuario_solicita")
+                        .HasColumnType("integer");
+
+                    b.HasKey("id_transferencia");
+
+                    b.HasIndex("id_producto");
+
+                    b.HasIndex("id_sede_destino");
+
+                    b.HasIndex("id_sede_origen");
+
+                    b.HasIndex("id_usuario_solicita");
+
+                    b.ToTable("transferencia_stock", (string)null);
                 });
 
             modelBuilder.Entity("LuxuryCo.Database.Models.Usuario", b =>
@@ -651,6 +927,9 @@ namespace LuxuryCo.Database.Migrations
                         .HasColumnType("text");
 
                     b.Property<int?>("id_rol")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("id_sede")
                         .HasColumnType("integer");
 
                     b.Property<string>("nombre")
@@ -684,6 +963,8 @@ namespace LuxuryCo.Database.Migrations
 
                     b.HasIndex("id_rol");
 
+                    b.HasIndex("id_sede");
+
                     b.ToTable("usuario", (string)null);
 
                     b.HasData(
@@ -702,6 +983,25 @@ namespace LuxuryCo.Database.Migrations
                             two_factor_enabled = false,
                             two_factor_secret = ""
                         });
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FriendlyName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Xml")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DataProtectionKeys");
                 });
 
             modelBuilder.Entity("LuxuryCo.Database.Models.Carrito", b =>
@@ -797,6 +1097,46 @@ namespace LuxuryCo.Database.Migrations
                     b.Navigation("Pedido");
                 });
 
+            modelBuilder.Entity("LuxuryCo.Database.Models.HistorialAbastecimiento", b =>
+                {
+                    b.HasOne("LuxuryCo.Database.Models.Producto", "Producto")
+                        .WithMany()
+                        .HasForeignKey("id_producto")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LuxuryCo.Database.Models.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("id_proveedor");
+
+                    b.HasOne("LuxuryCo.Database.Models.Sede", "Sede")
+                        .WithMany()
+                        .HasForeignKey("id_sede")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LuxuryCo.Database.Models.Usuario", "UsuarioRegistra")
+                        .WithMany()
+                        .HasForeignKey("id_usuario_registra");
+
+                    b.Navigation("Producto");
+
+                    b.Navigation("Proveedor");
+
+                    b.Navigation("Sede");
+
+                    b.Navigation("UsuarioRegistra");
+                });
+
+            modelBuilder.Entity("LuxuryCo.Database.Models.HistorialChatAi", b =>
+                {
+                    b.HasOne("LuxuryCo.Database.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("id_usuario");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("LuxuryCo.Database.Models.ImagenProducto", b =>
                 {
                     b.HasOne("LuxuryCo.Database.Models.Producto", "Producto")
@@ -804,6 +1144,25 @@ namespace LuxuryCo.Database.Migrations
                         .HasForeignKey("id_producto");
 
                     b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("LuxuryCo.Database.Models.InventarioSede", b =>
+                {
+                    b.HasOne("LuxuryCo.Database.Models.Producto", "Producto")
+                        .WithMany()
+                        .HasForeignKey("id_producto")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LuxuryCo.Database.Models.Sede", "Sede")
+                        .WithMany()
+                        .HasForeignKey("id_sede")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Producto");
+
+                    b.Navigation("Sede");
                 });
 
             modelBuilder.Entity("LuxuryCo.Database.Models.Pedido", b =>
@@ -842,6 +1201,25 @@ namespace LuxuryCo.Database.Migrations
                     b.Navigation("Marca");
                 });
 
+            modelBuilder.Entity("LuxuryCo.Database.Models.ProductoProveedor", b =>
+                {
+                    b.HasOne("LuxuryCo.Database.Models.Producto", "Producto")
+                        .WithMany()
+                        .HasForeignKey("id_producto")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LuxuryCo.Database.Models.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("id_proveedor")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Producto");
+
+                    b.Navigation("Proveedor");
+                });
+
             modelBuilder.Entity("LuxuryCo.Database.Models.Resena", b =>
                 {
                     b.HasOne("LuxuryCo.Database.Models.Producto", "Producto")
@@ -857,13 +1235,48 @@ namespace LuxuryCo.Database.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("LuxuryCo.Database.Models.TransferenciaStock", b =>
+                {
+                    b.HasOne("LuxuryCo.Database.Models.Producto", "Producto")
+                        .WithMany()
+                        .HasForeignKey("id_producto")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LuxuryCo.Database.Models.Sede", "SedeDestino")
+                        .WithMany()
+                        .HasForeignKey("id_sede_destino");
+
+                    b.HasOne("LuxuryCo.Database.Models.Sede", "SedeOrigen")
+                        .WithMany()
+                        .HasForeignKey("id_sede_origen");
+
+                    b.HasOne("LuxuryCo.Database.Models.Usuario", "UsuarioSolicita")
+                        .WithMany()
+                        .HasForeignKey("id_usuario_solicita");
+
+                    b.Navigation("Producto");
+
+                    b.Navigation("SedeDestino");
+
+                    b.Navigation("SedeOrigen");
+
+                    b.Navigation("UsuarioSolicita");
+                });
+
             modelBuilder.Entity("LuxuryCo.Database.Models.Usuario", b =>
                 {
                     b.HasOne("LuxuryCo.Database.Models.Rol", "Rol")
                         .WithMany("Usuarios")
                         .HasForeignKey("id_rol");
 
+                    b.HasOne("LuxuryCo.Database.Models.Sede", "Sede")
+                        .WithMany()
+                        .HasForeignKey("id_sede");
+
                     b.Navigation("Rol");
+
+                    b.Navigation("Sede");
                 });
 
             modelBuilder.Entity("LuxuryCo.Database.Models.Carrito", b =>

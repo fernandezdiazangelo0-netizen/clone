@@ -11,8 +11,13 @@ namespace LuxuryCo.Front.Controllers;
 public class CheckoutController : Controller
 {
     private readonly HttpClient _httpClient;
+<<<<<<< HEAD
     private readonly string _apiCheckoutUrl = "http://localhost:5037/api/checkout/process";
     private readonly string _apiCartUrl = "http://localhost:5037/api/carrito";
+=======
+    private readonly string _apiCheckoutUrl = "https://luxuryco.onrender.com/api/checkout/process";
+    private readonly string _apiCartUrl = "https://luxuryco.onrender.com/api/carrito";
+>>>>>>> upstream/master
 
     public CheckoutController()
     {

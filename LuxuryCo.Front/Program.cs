@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 
 // Enable Legacy Timestamp Behavior to prevent DateTime Kind errors when saving to PostgreSQL
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -29,14 +30,38 @@ builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.Cookies.C
 builder.Services.AddDbContext<LuxuryCo.Database.Data.LuxuryCoDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("LuxuryCoDbConnection")));
 
+// DataProtection: persist keys in DB so antiforgery tokens survive container restarts on Render
+builder.Services.AddDataProtection()
+    .SetApplicationName("LuxuryCo")
+    .PersistKeysToDbContext<LuxuryCo.Database.Data.LuxuryCoDbContext>();
+
 var app = builder.Build();
+
+// Auto-apply any pending DB migrations at startup (creates DataProtectionKeys table if missing)
+using (var scope = app.Services.CreateScope())
+{
+    try
+    {
+        var db = scope.ServiceProvider.GetRequiredService<LuxuryCo.Database.Data.LuxuryCoDbContext>();
+        db.Database.Migrate();
+    }
+    catch (Exception ex)
+    {
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        logger.LogWarning("DB migration on startup failed (may already be up to date): {Message}", ex.Message);
+    }
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+if (app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseStaticFiles();
 app.UseRouting();
 

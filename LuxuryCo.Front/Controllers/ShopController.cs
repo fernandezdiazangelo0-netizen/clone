@@ -7,8 +7,12 @@ namespace LuxuryCo.Front.Controllers
     public class ShopController : Controller
     {
         private readonly HttpClient _httpClient;
+<<<<<<< HEAD
         private readonly string _apiBaseUrl;
         private readonly IConfiguration _configuration;
+=======
+        private readonly string _apiBaseUrl = "https://luxuryco.onrender.com/api";
+>>>>>>> upstream/master
 
         public ShopController(IConfiguration configuration)
         {
@@ -18,15 +22,22 @@ namespace LuxuryCo.Front.Controllers
             _apiBaseUrl = "http://localhost:5037/api";
         }
 
-        // GET: /Shop/Category/Hombre
+        // GET: /Shop/Category/Hombre  or /Shop/Category/Todos
         public async Task<IActionResult> Category(string id)
         {
             var categoryName = id ?? "Hombre";
-            ViewData["CategoryName"] = categoryName.ToUpper();
+            ViewData["CategoryName"] = categoryName.ToUpper() == "TODOS" 
+                ? "TODA LA COLECCIÓN" 
+                : categoryName.ToUpper();
 
             try
             {
-                var response = await _httpClient.GetAsync($"{_apiBaseUrl}/producto/category/{categoryName}");
+                // Si es "Todos", traemos todos los productos activos
+                var endpoint = categoryName.ToLower() == "todos"
+                    ? $"{_apiBaseUrl}/producto"
+                    : $"{_apiBaseUrl}/producto/category/{categoryName}";
+
+                var response = await _httpClient.GetAsync(endpoint);
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -48,12 +59,21 @@ namespace LuxuryCo.Front.Controllers
         // GET: /Shop/Search?q=termino
         public async Task<IActionResult> Search(string q)
         {
-            ViewData["CategoryName"] = $"Resultados para \"{q}\"";
-
             if (string.IsNullOrWhiteSpace(q))
             {
                 return View("Category", new List<ProductoViewModel>());
             }
+
+            var cleanQuery = q.Trim().ToLower();
+
+            // Si el usuario buscó exactamente el nombre de una categoría, redirigir a la categoría directamente
+            if (cleanQuery == "hombre" || cleanQuery == "mujer" || cleanQuery == "accesorios")
+            {
+                string capCategory = char.ToUpper(cleanQuery[0]) + cleanQuery.Substring(1);
+                return RedirectToAction("Category", new { id = capCategory });
+            }
+
+            ViewData["CategoryName"] = $"Resultados para \"{q}\"";
 
             try
             {
